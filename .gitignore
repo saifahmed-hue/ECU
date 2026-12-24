@@ -1,0 +1,12 @@
+﻿backend/node_modules/
+**/node_modules/
+.env
+*.log
+.dart_tool/
+build/
+.flutter-plugins
+.flutter-plugins-dependencies
+
+*.apk
+
+*.apk
