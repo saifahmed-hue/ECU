@@ -27,16 +27,24 @@ class LoginController extends ChangeNotifier {
   Future<AuthResult?> submit({
     required String nationalId,
     required String password,
+    String? expectedRole,
   }) async {
     _loading = true;
     _error = null;
     notifyListeners();
 
     try {
-      return await _authRepository.login(
+      final result = await _authRepository.login(
         nationalId: nationalId.trim(),
         password: password,
       );
+      if (expectedRole != null && result.user['role'] != expectedRole) {
+        _error = expectedRole == 'instructor'
+            ? 'Please use the Student Login page for student accounts.'
+            : 'Please use the TA Login page for TA accounts.';
+        return null;
+      }
+      return result;
     } catch (e) {
       _error = ApiClient.formatError(e);
       return null;

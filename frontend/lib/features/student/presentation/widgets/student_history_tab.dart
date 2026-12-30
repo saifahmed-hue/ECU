@@ -12,6 +12,22 @@ class StudentHistoryTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final compact = MediaQuery.of(context).size.width < 600;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final subtleText = isDark ? AppColors.darkTextMuted : AppColors.textSubtle;
+    final passedBg = isDark
+        ? const Color(0xFF16301B)
+        : AppColors.softGreenBackground;
+    final passedBorder = isDark
+        ? const Color(0xFF2E5C36)
+        : AppColors.softGreenBorder;
+    final passedFg = isDark ? const Color(0xFF81C784) : const Color(0xFF1B5E20);
+    final retakeBg = isDark
+        ? const Color(0xFF3A161A)
+        : AppColors.softRedBackground;
+    final retakeBorder = isDark
+        ? const Color(0xFF6B2830)
+        : AppColors.softRedBorder;
+    final retakeFg = isDark ? const Color(0xFFFF8A8A) : AppColors.primaryAccent;
     final entries = _buildEntries();
 
     final passedCount = entries.where((e) => e.status == 'passed').length;
@@ -38,7 +54,9 @@ class StudentHistoryTab extends StatelessWidget {
         Text(
           'A clear overview of the courses you have finished and their status.',
           style: TextStyle(
-            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.68),
+            color: Theme.of(
+              context,
+            ).colorScheme.onSurface.withValues(alpha: 0.68),
           ),
         ),
         const SizedBox(height: 16),
@@ -69,7 +87,9 @@ class StudentHistoryTab extends StatelessWidget {
                   'Your finished courses and results from previous semesters will appear here.',
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.68),
+                    color: Theme.of(
+                      context,
+                    ).colorScheme.onSurface.withValues(alpha: 0.68),
                   ),
                 ),
               ],
@@ -92,27 +112,29 @@ class StudentHistoryTab extends StatelessWidget {
                 icon: Icons.check_circle_rounded,
                 label: 'Passed',
                 value: '$passedCount',
-                backgroundColor: AppColors.softGreenBackground,
-                borderColor: AppColors.softGreenBorder,
-                foregroundColor: const Color(0xFF1B5E20),
+                backgroundColor: passedBg,
+                borderColor: passedBorder,
+                foregroundColor: passedFg,
               ),
               if (retakeCount > 0)
                 _SummaryChip(
                   icon: Icons.refresh_rounded,
                   label: 'Needs Retake',
                   value: '$retakeCount',
-                  backgroundColor: AppColors.softRedBackground,
-                  borderColor: AppColors.softRedBorder,
-                  foregroundColor: AppColors.primaryAccent,
+                  backgroundColor: retakeBg,
+                  borderColor: retakeBorder,
+                  foregroundColor: retakeFg,
                 ),
               if (withdrawnCount > 0)
                 _SummaryChip(
                   icon: Icons.remove_circle_outline_rounded,
                   label: 'Withdrawn',
                   value: '$withdrawnCount',
-                    backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
-                    borderColor: Theme.of(context).colorScheme.outlineVariant,
-                    foregroundColor: Theme.of(context).colorScheme.onSurface,
+                  backgroundColor: Theme.of(
+                    context,
+                  ).colorScheme.surfaceContainerHighest,
+                  borderColor: Theme.of(context).colorScheme.outlineVariant,
+                  foregroundColor: Theme.of(context).colorScheme.onSurface,
                 ),
             ],
           ),
@@ -140,10 +162,7 @@ class StudentHistoryTab extends StatelessWidget {
                       const SizedBox(width: 8),
                       Text(
                         'Year $year • Term $term',
-                        style: const TextStyle(
-                          fontSize: 13,
-                          color: AppColors.textSubtle,
-                        ),
+                        style: TextStyle(fontSize: 13, color: subtleText),
                       ),
                       const Spacer(),
                       Container(
@@ -157,7 +176,8 @@ class StudentHistoryTab extends StatelessWidget {
                               : AppColors.inputFill,
                           borderRadius: BorderRadius.circular(20),
                           border: Border.all(
-                            color: Theme.of(context).brightness == Brightness.dark
+                            color:
+                                Theme.of(context).brightness == Brightness.dark
                                 ? AppColors.darkCardBorder
                                 : AppColors.cardBorder,
                           ),
@@ -167,7 +187,8 @@ class StudentHistoryTab extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
-                            color: Theme.of(context).brightness == Brightness.dark
+                            color:
+                                Theme.of(context).brightness == Brightness.dark
                                 ? AppColors.darkTextMuted
                                 : AppColors.textMuted,
                           ),
@@ -306,17 +327,7 @@ class _CourseHistoryTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    var style = _statusStyle(entry.status);
-    if (isDark &&
-        (entry.status == 'withdrawn' || entry.status == 'registered')) {
-      style = _StatusStyle(
-        label: style.label,
-        icon: style.icon,
-        backgroundColor: AppColors.darkSurfaceElevated,
-        borderColor: AppColors.darkCardBorder,
-        foregroundColor: AppColors.darkText,
-      );
-    }
+    final style = _statusStyle(context, entry.status);
 
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
@@ -336,7 +347,9 @@ class _CourseHistoryTile extends StatelessWidget {
               color: isDark ? AppColors.darkInputFill : AppColors.inputFill,
               borderRadius: BorderRadius.circular(8),
               border: Border.all(
-                color: isDark ? AppColors.darkInputBorder : AppColors.inputBorder,
+                color: isDark
+                    ? AppColors.darkInputBorder
+                    : AppColors.inputBorder,
               ),
             ),
             child: Text(
@@ -389,39 +402,64 @@ class _CourseHistoryTile extends StatelessWidget {
     );
   }
 
-  _StatusStyle _statusStyle(String status) {
+  _StatusStyle _statusStyle(BuildContext context, String status) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     switch (status) {
       case 'passed':
-        return const _StatusStyle(
+        return _StatusStyle(
           label: 'Passed',
           icon: Icons.check_circle_rounded,
-          backgroundColor: AppColors.softGreenBackground,
-          borderColor: AppColors.softGreenBorder,
-          foregroundColor: Color(0xFF1B5E20),
+          backgroundColor: isDark
+              ? const Color(0xFF16301B)
+              : AppColors.softGreenBackground,
+          borderColor: isDark
+              ? const Color(0xFF2E5C36)
+              : AppColors.softGreenBorder,
+          foregroundColor: isDark
+              ? const Color(0xFF81C784)
+              : const Color(0xFF1B5E20),
         );
       case 'failed':
-        return const _StatusStyle(
+        return _StatusStyle(
           label: 'Needs Retake',
           icon: Icons.refresh_rounded,
-          backgroundColor: AppColors.softRedBackground,
-          borderColor: AppColors.softRedBorder,
-          foregroundColor: AppColors.primaryAccent,
+          backgroundColor: isDark
+              ? const Color(0xFF3A161A)
+              : AppColors.softRedBackground,
+          borderColor: isDark
+              ? const Color(0xFF6B2830)
+              : AppColors.softRedBorder,
+          foregroundColor: isDark
+              ? const Color(0xFFFF8A8A)
+              : AppColors.primaryAccent,
         );
       case 'withdrawn':
-        return const _StatusStyle(
+        return _StatusStyle(
           label: 'Withdrawn',
           icon: Icons.remove_circle_outline_rounded,
-          backgroundColor: AppColors.inputFill,
-          borderColor: AppColors.inputBorder,
-          foregroundColor: AppColors.textMuted,
+          backgroundColor: isDark
+              ? AppColors.darkSurfaceElevated
+              : AppColors.inputFill,
+          borderColor: isDark
+              ? AppColors.darkCardBorder
+              : AppColors.inputBorder,
+          foregroundColor: isDark
+              ? AppColors.darkTextMuted
+              : AppColors.textMuted,
         );
       default:
-        return const _StatusStyle(
+        return _StatusStyle(
           label: 'Registered',
           icon: Icons.schedule_rounded,
-          backgroundColor: AppColors.inputFill,
-          borderColor: AppColors.inputBorder,
-          foregroundColor: AppColors.textMuted,
+          backgroundColor: isDark
+              ? AppColors.darkSurfaceElevated
+              : AppColors.inputFill,
+          borderColor: isDark
+              ? AppColors.darkCardBorder
+              : AppColors.inputBorder,
+          foregroundColor: isDark
+              ? AppColors.darkTextMuted
+              : AppColors.textMuted,
         );
     }
   }

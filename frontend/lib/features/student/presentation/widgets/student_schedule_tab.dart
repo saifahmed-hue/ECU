@@ -38,6 +38,17 @@ class StudentScheduleTab extends StatelessWidget {
               'Semester $semester',
               style: const TextStyle(fontWeight: FontWeight.w700),
             ),
+            const Spacer(),
+            Text(
+              '${catalog.registeredHours}/${catalog.maxCreditHours} hrs • CGPA ${catalog.cgpa.toStringAsFixed(2)}',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: Theme.of(context).brightness == Brightness.dark
+                    ? AppColors.darkTextMuted
+                    : AppColors.textMuted,
+              ),
+            ),
           ],
         ),
         const SizedBox(height: 12),
@@ -86,7 +97,9 @@ class StudentScheduleTab extends StatelessWidget {
                     vertical: 9,
                   ),
                   decoration: BoxDecoration(
-                    color: AppColors.softRedBackground,
+                    color: Theme.of(context).brightness == Brightness.dark
+                        ? AppColors.darkSurfaceElevated
+                        : AppColors.softRedBackground,
                     borderRadius: BorderRadius.circular(999),
                   ),
                   child: Text(
@@ -94,8 +107,10 @@ class StudentScheduleTab extends StatelessWidget {
                     textAlign: TextAlign.center,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: AppColors.primary,
+                    style: TextStyle(
+                      color: Theme.of(context).brightness == Brightness.dark
+                          ? AppColors.accentCoral
+                          : AppColors.primary,
                       fontWeight: FontWeight.w700,
                     ),
                   ),

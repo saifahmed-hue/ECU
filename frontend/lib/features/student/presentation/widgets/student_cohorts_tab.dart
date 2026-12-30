@@ -50,8 +50,8 @@ class StudentCohortsTab extends StatelessWidget {
           canSelectSemester
               ? 'Choose Semester and Group'
               : controller.changeCohortMode
-              ? 'Choose Another Cohort'
-              : 'Your Cohort',
+              ? 'Choose Another Group'
+              : 'Your Group',
           style:
               (compact
                       ? Theme.of(context).textTheme.titleLarge
@@ -207,7 +207,7 @@ class StudentCohortsTab extends StatelessWidget {
                 displayedCohort == selectedCohort && !canSelectSemester
                     ? 'Current group'
                     : controller.termStarted && hasPendingCohortRequest
-                    ? 'Cohort change request pending'
+                    ? 'Group change request pending'
                     : controller.termStarted && selectedCohort == null
                     ? 'No group assigned for this term'
                     : canSelectSemester
@@ -220,6 +220,10 @@ class StudentCohortsTab extends StatelessWidget {
               ),
             ),
           ),
+        ],
+        if (catalog.courses.isNotEmpty) ...[
+          const SizedBox(height: 20),
+          _SemesterCoursesOverview(courses: catalog.courses),
         ],
       ],
     );
@@ -324,7 +328,7 @@ class _SemesterStatusCard extends StatelessWidget {
             style: TextStyle(color: cardTextColor),
           ),
           subtitle: Text(
-            'Only the instructor can change this selection.',
+            'Only the TA can change this selection.',
             style: TextStyle(color: secondaryTextColor),
           ),
         ),
@@ -397,6 +401,75 @@ class _RegistrationBanner extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _SemesterCoursesOverview extends StatelessWidget {
+  final List<dynamic> courses;
+
+  const _SemesterCoursesOverview({required this.courses});
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final muted = isDark ? AppColors.darkTextMuted : AppColors.textMuted;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Semester Courses & Schedules',
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          'All ${courses.length} courses with their lecture and section times.',
+          style: TextStyle(color: muted, fontSize: 13),
+        ),
+        const SizedBox(height: 10),
+        ...courses.cast<Map>().map((course) {
+          final groups = (course['groups'] as List?)?.cast<Map>() ?? const [];
+          return Card(
+            margin: const EdgeInsets.only(bottom: 8),
+            child: ExpansionTile(
+              title: Text(
+                '${course['code']} • ${course['name']}',
+                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+              ),
+              subtitle: Text(
+                '${groups.length} groups available',
+                style: TextStyle(color: muted, fontSize: 12),
+              ),
+              childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+              children: groups
+                  .map(
+                    (g) => Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Row(
+                        children: [
+                          SizedBox(
+                            width: 78,
+                            child: Text(
+                              g['name'].toString().replaceFirst('Group ', ''),
+                              style: const TextStyle(fontWeight: FontWeight.w700),
+                            ),
+                          ),
+                          Expanded(
+                            child: Text(
+                              '${g['day']} • ${g['start_time']}–${g['end_time']} • ${g['room']}',
+                              style: TextStyle(color: muted, fontSize: 13),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                  .toList(),
+            ),
+          );
+        }),
+      ],
     );
   }
 }

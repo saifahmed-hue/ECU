@@ -7,6 +7,11 @@ const bcrypt = require('bcryptjs');
 const Database = require('better-sqlite3');
 const path = require('path');
 const fs = require('fs');
+const {
+  initAcademicFeatures,
+  getStudentAcademicSummary,
+  getSuggestedCohort,
+} = require('./academic_features');
 
 const app = express();
 const PORT = Number(process.env.PORT || 3000);
@@ -365,18 +370,33 @@ app.get('/api/student/catalog', auth('student'), (req, res) => {
       'SELECT g.*, (SELECT COUNT(*) FROM registrations r WHERE r.group_id=g.id) AS registered_count FROM course_groups g WHERE g.course_id=? ORDER BY g.id'
     ).all(course.id);
     const prerequisites = db.prepare(`
-      SELECT prerequisite.code,prerequisite.name
+      SELECT prerequisite.id,prerequisite.code,prerequisite.name
       FROM course_prerequisites p
       JOIN courses prerequisite ON prerequisite.id=p.prerequisite_course_id
       WHERE p.course_id=? ORDER BY prerequisite.code
     `).all(course.id);
+    const passedIds = new Set(
+      db.prepare("SELECT course_id FROM student_course_results WHERE student_id=? AND status='passed'")
+        .all(user.id)
+        .map((r) => r.course_id)
+    );
+    const missingPrerequisites = prerequisites
+      .filter((p) => !passedIds.has(p.id))
+      .map((p) => p.code);
     const unlocks = db.prepare(`
       SELECT unlocked.code,unlocked.name
       FROM course_prerequisites p
       JOIN courses unlocked ON unlocked.id=p.course_id
       WHERE p.prerequisite_course_id=? ORDER BY unlocked.code
     `).all(course.id);
-    return { ...course, groups, prerequisites, unlocks };
+    return {
+      ...course,
+      groups,
+      prerequisites,
+      prerequisitesMet: missingPrerequisites.length === 0,
+      missingPrerequisites,
+      unlocks,
+    };
   });
   const registrations = db.prepare(`
     SELECT r.*, c.code,c.name,g.name AS group_name,g.day,g.start_time,g.end_time,g.room
@@ -408,6 +428,8 @@ app.get('/api/student/catalog', auth('student'), (req, res) => {
     WHERE result.student_id=?
     ORDER BY c.level,c.semester,c.code
   `).all(user.id);
+  const academicSummary = getStudentAcademicSummary(db, user.id);
+  const registeredHours = registrations.reduce((sum, r) => sum + Number(r.hours || 3), 0);
   res.json({
     paid: true,
     level,
@@ -417,6 +439,11 @@ app.get('/api/student/catalog', auth('student'), (req, res) => {
     canSelectSemester: !semesterSelectedThisTerm && Boolean(period.registration_open) && !Boolean(period.term_started),
     termNumber: period.term_number,
     cohort: user.cohort_group,
+    suggestedCohort: getSuggestedCohort(db, user.id),
+    cgpa: academicSummary.cgpa,
+    earnedHours: academicSummary.earnedHours,
+    maxCreditHours: academicSummary.maxCreditHours,
+    registeredHours,
     courses: rows,
     registrations,
     courseResults,
@@ -446,8 +473,28 @@ const register = db.transaction((studentId, courseId, groupId) => {
   if (!group) throw Object.assign(new Error('الجروب غير موجود'), { status: 404 });
   const count = db.prepare('SELECT COUNT(*) AS n FROM registrations WHERE group_id=?').get(groupId).n;
   if (count >= group.capacity) throw Object.assign(new Error('الجروب ممتلئ'), { status: 409 });
-  const existing = db.prepare('SELECT id FROM registrations WHERE student_id=? AND course_id=?').get(studentId, courseId);
+  const existing = db.prepare('SELECT id, group_id FROM registrations WHERE student_id=? AND course_id=?').get(studentId, courseId);
+  const missingPrereqs = db.prepare(`
+    SELECT c.code FROM course_prerequisites p
+    JOIN courses c ON c.id = p.prerequisite_course_id
+    WHERE p.course_id = ?
+      AND p.prerequisite_course_id NOT IN (
+        SELECT course_id FROM student_course_results WHERE student_id = ? AND status = 'passed'
+      )
+  `).all(courseId, studentId);
+  if (missingPrereqs.length) {
+    throw Object.assign(new Error(`Missing prerequisite: ${missingPrereqs.map((p) => p.code).join(', ')}`), { status: 409 });
+  }
   if (!existing) {
+    const summary = getStudentAcademicSummary(db, studentId);
+    const currentHours = db.prepare(`
+      SELECT COALESCE(SUM(c.hours), 0) AS total
+      FROM registrations r JOIN courses c ON c.id = r.course_id
+      WHERE r.student_id = ? AND c.level = ? AND c.semester = ?
+    `).get(studentId, studentLevel, semesterInLevel).total;
+    if (currentHours + (course.hours || 3) > summary.maxCreditHours) {
+      throw Object.assign(new Error(`Credit hour limit (${summary.maxCreditHours} hrs) exceeded`), { status: 409 });
+    }
     const conflicts = db.prepare(`
       SELECT c.code,g.day,g.start_time,g.end_time
       FROM registrations r
@@ -456,11 +503,17 @@ const register = db.transaction((studentId, courseId, groupId) => {
       WHERE r.student_id=? AND r.course_id<>? AND g.day=? AND g.start_time < ? AND g.end_time > ?
     `).all(studentId, courseId, group.day, group.end_time, group.start_time);
     if (conflicts.length) throw Object.assign(new Error(`Schedule conflict with ${conflicts[0].code}`), { status: 409 });
-  }
-  if (existing) {
-    throw Object.assign(new Error('Group changes require instructor approval'), { status: 403 });
-  } else {
     db.prepare('INSERT INTO registrations (student_id,course_id,group_id) VALUES (?,?,?)').run(studentId, courseId, groupId);
+  } else {
+    const conflicts = db.prepare(`
+      SELECT c.code,g.day,g.start_time,g.end_time
+      FROM registrations r
+      JOIN courses c ON c.id=r.course_id
+      JOIN course_groups g ON g.id=r.group_id
+      WHERE r.student_id=? AND r.course_id<>? AND g.day=? AND g.start_time < ? AND g.end_time > ?
+    `).all(studentId, courseId, group.day, group.end_time, group.start_time);
+    if (conflicts.length) throw Object.assign(new Error(`Schedule conflict with ${conflicts[0].code}`), { status: 409 });
+    db.prepare('UPDATE registrations SET group_id=? WHERE id=?').run(groupId, existing.id);
   }
   return db.prepare(`
     SELECT r.*, g.name AS group_name,g.day,g.start_time,g.end_time,g.room
@@ -801,6 +854,8 @@ app.get('/api/instructor/overview', auth('instructor'), (req, res) => {
     termNumber: period.term_number
   });
 });
+
+initAcademicFeatures({ app, db, auth });
 
 const server = app.listen(PORT, '0.0.0.0', () => console.log(`ECU API listening on http://0.0.0.0:${PORT}`));
 

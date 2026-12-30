@@ -4,6 +4,7 @@ import '../../../../app/router/app_router.dart';
 import '../../../../app/theme/theme_scope.dart';
 import '../../../../shared/widgets/error_view.dart';
 import '../controllers/student_controller.dart';
+import '../widgets/student_academic_tab.dart';
 import '../widgets/student_cohorts_tab.dart';
 import '../widgets/student_history_tab.dart';
 import '../widgets/student_schedule_tab.dart';
@@ -63,7 +64,7 @@ class _StudentPageState extends State<StudentPage> {
           maxLines: 3,
           decoration: const InputDecoration(
             labelText: 'Reason',
-            hintText: 'Explain why you need this cohort',
+            hintText: 'Explain why you need this group',
           ),
         ),
         actions: [
@@ -168,6 +169,10 @@ class _StudentPageState extends State<StudentPage> {
                                 icon: Icon(Icons.history),
                                 label: Text('History'),
                               ),
+                              NavigationRailDestination(
+                                icon: Icon(Icons.school_outlined),
+                                label: Text('Academic'),
+                              ),
                             ],
                           ),
                         Expanded(
@@ -185,8 +190,13 @@ class _StudentPageState extends State<StudentPage> {
                                   onRequestCohortChange:
                                       _handleRequestCohortChange,
                                 )
-                              : StudentHistoryTab(
+                              : _controller.tab == 2
+                              ? StudentHistoryTab(
                                   catalog: _controller.catalog!,
+                                )
+                              : StudentAcademicTab(
+                                  token: widget.token,
+                                  courses: _controller.catalog!.courses,
                                 ),
                         ),
                       ],
@@ -208,6 +218,10 @@ class _StudentPageState extends State<StudentPage> {
                       NavigationDestination(
                         icon: Icon(Icons.history),
                         label: 'History',
+                      ),
+                      NavigationDestination(
+                        icon: Icon(Icons.school_outlined),
+                        label: 'Academic',
                       ),
                     ],
                   )

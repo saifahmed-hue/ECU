@@ -270,4 +270,124 @@ test('backend rejects unpaid or missing-cohort change requests and closed-period
     body: JSON.stringify({ courseId: 1, groupId: 1 }),
   });
   assert.equal(closedRegister.status, 403);
+
+  // Re-open registration for remaining tests
+  await fetch(`${baseUrl}/api/instructor/period`, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      authorization: `Bearer ${instructor.token}`,
+    },
+    body: JSON.stringify({ registrationOpen: true, termStarted: false }),
+  });
+});
+
+test('academic features: grades, attendance, TA schedule, office hours, roster, requests, exams, proctoring, advising', async () => {
+  const instructor = await login('inst1', 'Instructor123!');
+  const student = await login('2026001', 'Student123!');
+
+  // Suggested cohort & catalog GPA fields
+  const catRes = await getCatalog(student.token);
+  assert.equal(catRes.status, 200);
+  const cat = await catRes.json();
+  assert.ok(cat.suggestedCohort && cat.suggestedCohort.startsWith('Group '));
+  assert.ok(typeof cat.cgpa === 'number');
+  assert.ok(cat.maxCreditHours >= 15);
+
+  // 1. Grades & GPA
+  const courseId = cat.courses[0].id;
+  const gradeRes = await fetch(`${baseUrl}/api/instructor/grades`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${instructor.token}` },
+    body: JSON.stringify({ studentId: student.user.id, courseId, coursework: 28, practical: 18, finalExam: 45 }),
+  });
+  assert.equal(gradeRes.status, 200);
+  const studentGrades = await fetch(`${baseUrl}/api/student/grades`, {
+    headers: { authorization: `Bearer ${student.token}` },
+  });
+  assert.equal(studentGrades.status, 200);
+  const gradesJson = await studentGrades.json();
+  assert.ok(gradesJson.cgpa > 0);
+
+  // 2. Attendance
+  const groupId = cat.courses[0].groups[0].id;
+  const attRes = await fetch(`${baseUrl}/api/instructor/attendance`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${instructor.token}` },
+    body: JSON.stringify({
+      groupId,
+      sessionDate: '2026-10-15',
+      entries: [{ studentId: student.user.id, status: 'absent' }],
+    }),
+  });
+  assert.equal(attRes.status, 200);
+  const studentAtt = await fetch(`${baseUrl}/api/student/attendance`, {
+    headers: { authorization: `Bearer ${student.token}` },
+  });
+  assert.equal(studentAtt.status, 200);
+  assert.equal((await studentAtt.json()).summary[0].absent, 1);
+
+  // 3. TA Teaching Schedule
+  const taSched = await fetch(`${baseUrl}/api/instructor/teaching-schedule`, {
+    headers: { authorization: `Bearer ${instructor.token}` },
+  });
+  assert.equal(taSched.status, 200);
+  assert.ok((await taSched.json()).assignments.length > 0);
+
+  // 4. Office hours & booking
+  const ohRes = await fetch(`${baseUrl}/api/office-hours`, {
+    headers: { authorization: `Bearer ${student.token}` },
+  });
+  const ohData = await ohRes.json();
+  assert.ok(ohData.slots.length > 0);
+  const bookRes = await fetch(`${baseUrl}/api/student/office-hours/book`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${student.token}` },
+    body: JSON.stringify({ officeHourId: ohData.slots[0].id, bookingDate: '2026-10-20', topic: 'Lab 2 help' }),
+  });
+  assert.equal(bookRes.status, 201);
+
+  // 5. Roster CSV
+  const rosterCsv = await fetch(`${baseUrl}/api/instructor/roster/${groupId}?format=csv`, {
+    headers: { authorization: `Bearer ${instructor.token}` },
+  });
+  assert.equal(rosterCsv.status, 200);
+  assert.ok((await rosterCsv.text()).startsWith('National ID,Name'));
+
+  // 7. Excuse request -> approve updates attendance
+  const reqRes = await fetch(`${baseUrl}/api/student/requests`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${student.token}` },
+    body: JSON.stringify({ courseId, requestType: 'excuse', sessionDate: '2026-10-15', reason: 'Medical' }),
+  });
+  assert.equal(reqRes.status, 201);
+  const reqId = (await reqRes.json()).id;
+  const appReq = await fetch(`${baseUrl}/api/instructor/student-requests/${reqId}/approve`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${instructor.token}` },
+  });
+  assert.equal(appReq.status, 200);
+
+  // 8 & 9. Exams & Proctoring
+  const examsRes = await fetch(`${baseUrl}/api/student/exams`, {
+    headers: { authorization: `Bearer ${student.token}` },
+  });
+  assert.equal(examsRes.status, 200);
+  const procRes = await fetch(`${baseUrl}/api/instructor/proctoring`, {
+    headers: { authorization: `Bearer ${instructor.token}` },
+  });
+  assert.equal(procRes.status, 200);
+  assert.ok((await procRes.json()).assignments.length > 0);
+
+  // 10. Advising
+  const advRes = await fetch(`${baseUrl}/api/instructor/advising`, {
+    headers: { authorization: `Bearer ${instructor.token}` },
+  });
+  assert.equal(advRes.status, 200);
+  const noteRes = await fetch(`${baseUrl}/api/instructor/advising/${student.user.id}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${instructor.token}` },
+    body: JSON.stringify({ note: 'Good progress', recommendedCourses: 'CS201' }),
+  });
+  assert.equal(noteRes.status, 201);
 });

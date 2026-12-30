@@ -17,7 +17,7 @@ class CohortRequestsSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Text(
-          'Pending Cohort Changes',
+          'Pending Group Changes',
           style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 8),
@@ -25,7 +25,7 @@ class CohortRequestsSection extends StatelessWidget {
           const Card(
             child: ListTile(
               leading: Icon(Icons.check_circle_outline),
-              title: Text('No pending cohort changes'),
+              title: Text('No pending group changes'),
             ),
           )
         else

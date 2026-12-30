@@ -5,19 +5,32 @@ import '../../../../app/theme/theme_scope.dart';
 import '../controllers/login_controller.dart';
 import '../widgets/login_branding_panel.dart';
 
-/// Authentication screen for students and instructors.
+/// Authentication screen for students (default) or instructors/TAs.
 class LoginPage extends StatefulWidget {
-  const LoginPage({super.key});
+  final bool isInstructor;
+
+  const LoginPage({super.key, this.isInstructor = false});
 
   @override
   State<LoginPage> createState() => _LoginPageState();
 }
 
 class _LoginPageState extends State<LoginPage> {
-  final _idController = TextEditingController(text: '2026001');
-  final _passwordController = TextEditingController(text: 'Student123!');
+  late final TextEditingController _idController;
+  late final TextEditingController _passwordController;
   final _controller = LoginController();
   bool _isArabic = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _idController = TextEditingController(
+      text: widget.isInstructor ? 'inst1' : '2026001',
+    );
+    _passwordController = TextEditingController(
+      text: widget.isInstructor ? 'Instructor123!' : 'Student123!',
+    );
+  }
 
   @override
   void dispose() {
@@ -31,12 +44,21 @@ class _LoginPageState extends State<LoginPage> {
     final result = await _controller.submit(
       nationalId: _idController.text,
       password: _passwordController.text,
+      expectedRole: widget.isInstructor ? 'instructor' : 'student',
     );
     if (!mounted || result == null) return;
     AppRouter.replaceWithHomeForRole(
       context,
       token: result.token,
       user: result.user,
+    );
+  }
+
+  void _switchLoginPortal() {
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(
+        builder: (_) => LoginPage(isInstructor: !widget.isInstructor),
+      ),
     );
   }
 
@@ -89,7 +111,9 @@ class _LoginPageState extends State<LoginPage> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Text(
-                        isArabic ? 'مرحباً بعودتك' : 'Welcome Back',
+                        widget.isInstructor
+                            ? (isArabic ? 'بوابة المعيدين' : 'TA Portal')
+                            : (isArabic ? 'مرحباً بعودتك' : 'Welcome Back'),
                         style: TextStyle(
                           color: textColor,
                           fontSize: compact ? 40 : 34,
@@ -99,14 +123,20 @@ class _LoginPageState extends State<LoginPage> {
                       ),
                       const SizedBox(height: 14),
                       Text(
-                        isArabic
-                            ? 'يرجى تسجيل الدخول إلى حسابك'
-                            : 'Please sign in to your account',
+                        widget.isInstructor
+                            ? (isArabic
+                                  ? 'تسجيل دخول المعيدين'
+                                  : 'Sign in as Teaching Assistant (TA)')
+                            : (isArabic
+                                  ? 'يرجى تسجيل الدخول إلى حسابك'
+                                  : 'Please sign in to your account'),
                         style: TextStyle(color: mutedColor, fontSize: 18),
                       ),
                       const SizedBox(height: 34),
                       Text(
-                        isArabic ? 'رقم الطالب' : 'Student ID',
+                        widget.isInstructor
+                            ? (isArabic ? 'كود المعيد' : 'TA ID')
+                            : (isArabic ? 'رقم الطالب' : 'Student ID'),
                         style: TextStyle(
                           color: textColor,
                           fontSize: 20,
@@ -116,7 +146,9 @@ class _LoginPageState extends State<LoginPage> {
                       const SizedBox(height: 12),
                       TextField(
                         controller: _idController,
-                        keyboardType: TextInputType.number,
+                        keyboardType: widget.isInstructor
+                            ? TextInputType.text
+                            : TextInputType.number,
                         style: TextStyle(color: textColor, fontSize: 18),
                         decoration: InputDecoration(
                           filled: true,
@@ -304,7 +336,29 @@ class _LoginPageState extends State<LoginPage> {
                           ),
                         ],
                       ),
-                      const SizedBox(height: 30),
+                      const SizedBox(height: 18),
+                      TextButton.icon(
+                        onPressed: _switchLoginPortal,
+                        icon: Icon(
+                          widget.isInstructor
+                              ? Icons.school_outlined
+                              : Icons.admin_panel_settings_outlined,
+                        ),
+                        label: Text(
+                          widget.isInstructor
+                              ? (isArabic
+                                    ? 'العودة لتسجيل دخول الطالب'
+                                    : 'Student Login →')
+                              : (isArabic
+                                    ? 'تسجيل دخول المعيد →'
+                                    : 'TA Login →'),
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
                       Text(
                         'EGYPTIAN CHINESE UNIVERSITY',
                         textAlign: TextAlign.center,

@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../../../app/theme/app_colors.dart';
-
 /// Displays enrolled students, their fee status, and semester override menu.
 class StudentsFeeSection extends StatelessWidget {
   final List<dynamic> students;
@@ -34,11 +32,25 @@ class StudentsFeeSection extends StatelessWidget {
               trailing: Wrap(
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Chip(
-                    label: Text(student['paid'] == 1 ? 'Paid' : 'Unpaid'),
-                    backgroundColor: student['paid'] == 1
-                        ? AppColors.chipGreenBackground
-                        : AppColors.chipRedBackground,
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: student['paid'] == 1
+                          ? const Color(0xFF2E7D32)
+                          : const Color(0xFFC62828),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      student['paid'] == 1 ? 'Paid' : 'Unpaid',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                   ),
                   PopupMenuButton<int>(
                     tooltip: 'Change student semester',

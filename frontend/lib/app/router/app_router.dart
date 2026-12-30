@@ -8,9 +8,9 @@ import '../../features/student/presentation/pages/student_page.dart';
 class AppRouter {
   AppRouter._();
 
-  static void replaceWithLogin(BuildContext context) {
+  static void replaceWithLogin(BuildContext context, {bool isInstructor = false}) {
     Navigator.of(context).pushReplacement(
-      MaterialPageRoute(builder: (_) => const LoginPage()),
+      MaterialPageRoute(builder: (_) => LoginPage(isInstructor: isInstructor)),
     );
   }
 

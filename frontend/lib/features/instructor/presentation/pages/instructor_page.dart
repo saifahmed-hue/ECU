@@ -6,6 +6,7 @@ import '../controllers/instructor_controller.dart';
 import '../widgets/cohort_requests_section.dart';
 import '../widgets/group_change_requests_section.dart';
 import '../widgets/groups_capacity_section.dart';
+import '../widgets/instructor_operations_tab.dart';
 import '../widgets/registration_period_card.dart';
 import '../widgets/students_fee_section.dart';
 
@@ -22,6 +23,7 @@ class InstructorPage extends StatefulWidget {
 
 class _InstructorPageState extends State<InstructorPage> {
   late final InstructorController _controller;
+  int _tab = 0;
 
   @override
   void initState() {
@@ -63,7 +65,7 @@ class _InstructorPageState extends State<InstructorPage> {
 
         return Scaffold(
           appBar: AppBar(
-            title: const Text('Instructor Dashboard'),
+            title: const Text('TA Dashboard'),
             actions: [
               IconButton(
                 tooltip: themeScope.isDark ? 'Light mode' : 'Dark mode',
@@ -84,12 +86,17 @@ class _InstructorPageState extends State<InstructorPage> {
               ),
             ],
           ),
-          body: SafeArea(
+            body: SafeArea(
             top: false,
             child: overview == null
                 ? (_controller.error == null
                       ? const Center(child: CircularProgressIndicator())
                       : Center(child: Text(_controller.error!)))
+                : _tab == 1
+                ? InstructorOperationsTab(
+                    token: widget.token,
+                    overview: overview,
+                  )
                 : ListView(
                   padding: EdgeInsets.all(
                     MediaQuery.of(context).size.width < 600 ? 16 : 20,
@@ -148,6 +155,20 @@ class _InstructorPageState extends State<InstructorPage> {
                     ),
                   ],
                 ),
+          ),
+          bottomNavigationBar: NavigationBar(
+            selectedIndex: _tab,
+            onDestinationSelected: (i) => setState(() => _tab = i),
+            destinations: const [
+              NavigationDestination(
+                icon: Icon(Icons.dashboard_outlined),
+                label: 'Overview',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.work_outline),
+                label: 'TA Workspace',
+              ),
+            ],
           ),
         );
       },

@@ -52,12 +52,27 @@ class ApiClient {
     return _decodeOrThrow(response, fallbackError);
   }
 
+  Future<String> getText(
+    String path,
+    String token, {
+    String fallbackError = 'Unable to load data',
+  }) async {
+    final response = await http.get(
+      Uri.parse('$baseUrl$path'),
+      headers: {'authorization': 'Bearer $token'},
+    );
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception(fallbackError);
+    }
+    return response.body;
+  }
+
   Map<String, dynamic> _decodeOrThrow(
     http.Response response,
     String fallbackError,
   ) {
     final body = jsonDecode(response.body) as Map<String, dynamic>;
-    if (response.statusCode != 200) {
+    if (response.statusCode < 200 || response.statusCode >= 300) {
       throw Exception(body['error'] ?? fallbackError);
     }
     return body;

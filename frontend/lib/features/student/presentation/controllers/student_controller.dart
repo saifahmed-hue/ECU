@@ -94,7 +94,7 @@ class StudentController extends ChangeNotifier {
         _tab = 0;
         _hasLoadedCatalog = true;
       }
-      final cohort = result.cohort;
+      final cohort = result.cohort ?? result.suggestedCohort;
       if (result.canSelectSemester && cohort != null && !_changeCohortMode) {
         _previewCohort = cohort;
         final code = cohort.replaceFirst('Group ', '');
@@ -141,7 +141,21 @@ class StudentController extends ChangeNotifier {
       _changeCohortMode = false;
       _previewCohort = null;
       notifyListeners();
-      return 'Cohort change request sent';
+      return 'Group change request sent';
+    } catch (e) {
+      throw Exception(ApiClient.formatError(e));
+    }
+  }
+
+  Future<String?> registerCourseGroup(int courseId, int groupId) async {
+    try {
+      await _repository.registerCourseGroup(
+        token: token,
+        courseId: courseId,
+        groupId: groupId,
+      );
+      await load();
+      return 'Course group updated';
     } catch (e) {
       throw Exception(ApiClient.formatError(e));
     }

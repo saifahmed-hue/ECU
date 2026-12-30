@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../app/theme/app_colors.dart';
@@ -31,76 +33,76 @@ class WeeklyScheduleTable extends StatelessWidget {
         isDark ? AppColors.darkCardBorder : AppColors.cardBorder;
     final dayColor =
         isDark ? const Color(0xFFFFB6BA) : AppColors.primaryAccent;
-    final screenWidth = MediaQuery.sizeOf(context).width;
-    final tableWidth = screenWidth < 600
-        ? 760.0
-        : screenWidth < 1000
-        ? 960.0
-        : 1120.0;
-
     return Card(
       clipBehavior: Clip.antiAlias,
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: SizedBox(
-          width: tableWidth,
-          child: Table(
-            border: TableBorder.all(color: borderColor),
-            columnWidths: const {0: FixedColumnWidth(116)},
-            defaultVerticalAlignment: TableCellVerticalAlignment.middle,
-            children: [
-              TableRow(
-                decoration: const BoxDecoration(color: AppColors.primaryAccent),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final tableWidth = math.max(constraints.maxWidth, 720.0);
+          return SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: SizedBox(
+              width: tableWidth,
+              child: Table(
+                border: TableBorder.all(color: borderColor),
+                columnWidths: const {0: FixedColumnWidth(104)},
+                defaultVerticalAlignment: TableCellVerticalAlignment.middle,
                 children: [
-                  const _HeaderCell('DAY'),
-                  ..._periods.map((period) => _HeaderCell(period.$3)),
+                  TableRow(
+                    decoration: const BoxDecoration(
+                      color: AppColors.primaryAccent,
+                    ),
+                    children: [
+                      const _HeaderCell('DAY'),
+                      ..._periods.map((period) => _HeaderCell(period.$3)),
+                    ],
+                  ),
+                  ..._days.map((day) {
+                    return TableRow(
+                      children: [
+                        Container(
+                          height: 84,
+                          alignment: Alignment.center,
+                          padding: const EdgeInsets.all(6),
+                          child: Text(
+                            day,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: dayColor,
+                            ),
+                          ),
+                        ),
+                        ..._periods.map((period) {
+                          final classes = registrations.where((registration) {
+                            if (registration['day'] != day) return false;
+                            final slotStart = TimeUtils.parseMinutes(period.$1);
+                            final slotEnd = TimeUtils.parseMinutes(period.$2);
+                            final start = TimeUtils.parseMinutes(
+                              registration['start_time'],
+                            );
+                            final end = TimeUtils.parseMinutes(
+                              registration['end_time'],
+                            );
+                            return start < slotEnd && end > slotStart;
+                          }).toList();
+
+                          return Container(
+                            height: 84,
+                            padding: const EdgeInsets.all(6),
+                            child: classes.isEmpty
+                                ? const SizedBox()
+                                : _ScheduleCell(session: classes.first),
+                          );
+                        }),
+                      ],
+                    );
+                  }),
                 ],
               ),
-              ..._days.map((day) {
-                return TableRow(
-                  children: [
-                    Container(
-                      height: 72,
-                      alignment: Alignment.center,
-                      padding: const EdgeInsets.all(6),
-                      child: Text(
-                        day,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: dayColor,
-                        ),
-                      ),
-                    ),
-                    ..._periods.map((period) {
-                      final classes = registrations.where((registration) {
-                        if (registration['day'] != day) return false;
-                        final slotStart = TimeUtils.parseMinutes(period.$1);
-                        final slotEnd = TimeUtils.parseMinutes(period.$2);
-                        final start = TimeUtils.parseMinutes(
-                          registration['start_time'],
-                        );
-                        final end = TimeUtils.parseMinutes(
-                          registration['end_time'],
-                        );
-                        return start < slotEnd && end > slotStart;
-                      }).toList();
-
-                      return Container(
-                        height: 72,
-                        padding: const EdgeInsets.all(6),
-                        child: classes.isEmpty
-                            ? const SizedBox()
-                            : _ScheduleCell(session: classes.first),
-                      );
-                    }),
-                  ],
-                );
-              }),
-            ],
-          ),
-        ),
+            ),
+          );
+        },
       ),
     );
   }

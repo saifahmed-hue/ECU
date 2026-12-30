@@ -78,7 +78,7 @@ class InstructorController extends ChangeNotifier {
         approve: approve,
       );
       await load();
-      return approve ? 'Cohort change approved' : 'Cohort change rejected';
+      return approve ? 'Group change approved' : 'Group change rejected';
     } catch (e) {
       throw Exception(ApiClient.formatError(e));
     }
